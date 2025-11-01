@@ -386,8 +386,27 @@ class LLMConfig:
             self.context_window = LLM_MAX_TOKENS[self.model] if self.model in LLM_MAX_TOKENS else LLM_MAX_TOKENS["DEFAULT"]
         else:
             self.context_window = context_window
-
-
+    #def dict(self):
+    #    """将对象转换为可序列化的字典"""
+    #    return {
+    #        "param1": self.param1,
+    #        "param2": self.param2,
+    #        # 包含所有需要序列化的属性
+    #    }
+    def to_dict(self):
+        """转换为可序列化的字典"""
+        return {
+            "model": self.model,
+            "model_endpoint_type": self.model_endpoint_type,
+            "model_endpoint": self.model_endpoint,
+            "context_window": self.context_window,
+            "model_wrapper": getattr(self, 'model_wrapper', None),
+            # 添加其他可能存在的字段
+        }
+    
+    def __json__(self) -> dict:
+        """JSON序列化方法"""
+        return self.to_dict()
 class EmbeddingConfig:
     def __init__(
         self,

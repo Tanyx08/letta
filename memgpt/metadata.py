@@ -72,7 +72,38 @@ class LLMConfigColumn(TypeDecorator):
         if value:
             return LLMConfig(**value)
         return value
+#class LLMConfigColumn(TypeDecorator):
+#    """Custom type for storing LLMConfig as JSON"""
+#    impl = JSON
+#    cache_ok = True
 
+#    def load_dialect_impl(self, dialect):
+#        if dialect.name == "postgresql":
+#            return dialect.type_descriptor(JSONB())
+#        return dialect.type_descriptor(JSON())
+
+#    def process_bind_param(self, value, dialect):
+#        if value is None:
+#            return None
+#        # 确保转换为基础数据类型字典
+#        if isinstance(value, LLMConfig):
+#            return value.dict()  # 假设LLMConfig有dict()方法返回属性字典
+#        return value
+
+#    def process_result_value(self, value, dialect):
+#        if value is None:
+#            return None
+#        if isinstance(value, dict):
+#            return LLMConfig(** value)
+#        return value
+
+#    def process_literal_param(self, value, dialect):
+#        # 处理字面量参数，用于查询时的转换
+#        if value is None:
+#            return None
+#        if isinstance(value, LLMConfig):
+#            return json.dumps(value.dict())
+#        return json.dumps(value)
 
 class EmbeddingConfigColumn(TypeDecorator):
     """Custom type for storing EmbeddingConfig as JSON"""
@@ -396,6 +427,57 @@ class MetadataStore:
                 raise ValueError(f"Agent with name {agent.name} already exists")
             session.add(AgentModel(**vars(agent)))
             session.commit()
+
+    #@enforce_types
+    #def create_agent(self, agent: AgentState):
+    #    # 创建完全序列化的字典
+    #    agent_dict = {
+    #        'id': str(agent.id),
+    #        'user_id': str(agent.user_id),
+    #        'name': str(agent.name),
+    #        'persona': getattr(agent, 'persona', None),
+    #        'human': getattr(agent, 'human', None),
+    #        'preset': getattr(agent, 'preset', None),
+    #        'created_at': getattr(agent, 'created_at', None),
+    #        'state': getattr(agent, 'state', None),
+    #    }
+        
+    #    # 处理 llm_config
+    #    if hasattr(agent, 'llm_config') and agent.llm_config is not None:
+    #        if hasattr(agent.llm_config, 'to_dict'):
+    #            agent_dict['llm_config'] = agent.llm_config.to_dict()
+    #        else:
+    #            agent_dict['llm_config'] = {
+    #                "model": getattr(agent.llm_config, 'model', None),
+    #                "model_endpoint_type": getattr(agent.llm_config, 'model_endpoint_type', None),
+    #                "model_endpoint": getattr(agent.llm_config, 'model_endpoint', None),
+    #                "context_window": getattr(agent.llm_config, 'context_window', None),
+    #            }
+    #    else:
+    #        agent_dict['llm_config'] = None
+        
+    #    # 处理 embedding_config
+    #    if hasattr(agent, 'embedding_config') and agent.embedding_config is not None:
+    #        if hasattr(agent.embedding_config, 'to_dict'):
+    #            agent_dict['embedding_config'] = agent.embedding_config.to_dict()
+    #        else:
+    #            agent_dict['embedding_config'] = {
+    #                "embedding_model": getattr(agent.embedding_config, 'embedding_model', None),
+    #                "embedding_endpoint": getattr(agent.embedding_config, 'embedding_endpoint', None),
+    #                "embedding_dim": getattr(agent.embedding_config, 'embedding_dim', None),
+    #                "embedding_chunk_size": getattr(agent.embedding_config, 'embedding_chunk_size', None),
+    #            }
+    #    else:
+    #        agent_dict['embedding_config'] = None
+
+    #    with self.session_maker() as session:
+    #        # 使用基本属性查询
+    #        if session.query(AgentModel).filter(AgentModel.name == agent_dict['name']).filter(AgentModel.user_id == agent_dict['user_id']).count() > 0:
+    #            raise ValueError(f"Agent with name {agent.name} already exists")
+            
+    #        # 使用完全控制的手动字典创建记录
+    #        session.add(AgentModel(**agent_dict))
+    #        session.commit()
 
     @enforce_types
     def create_source(self, source: Source, exists_ok=False):

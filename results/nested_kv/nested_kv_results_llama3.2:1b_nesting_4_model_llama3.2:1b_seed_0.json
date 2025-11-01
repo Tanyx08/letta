@@ -1,0 +1,7 @@
+{
+    "model": "llama3.2:1b",
+    "query_key": "9d4245f5-a60c-4adf-8591-e346d837c400",
+    "query_key_value": "e7622083-b718-4d45-a362-277193f8d755",
+    "nesting": 4,
+    "results": "675"
+}

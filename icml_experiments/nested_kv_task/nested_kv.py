@@ -30,7 +30,7 @@ from openai import OpenAI
 import openai
 from memgpt import MemGPT
 from memgpt.data_types import Message, AgentState, Passage
-from memgpt.cli.cli import attach
+#from memgpt.cli.cli import attach
 from memgpt.agent_store.storage import StorageConnector, TableType
 from memgpt.config import MemGPTConfig
 from memgpt.metadata import MetadataStore
@@ -41,6 +41,8 @@ from memgpt.constants import MAX_PAUSE_HEARTBEATS, RETRIEVAL_QUERY_DEFAULT_PAGE_
 from typing import Optional
 
 from icml_experiments.utils import load_gzipped_file, get_experiment_config
+import os
+print("MEMGPT_CONFIG_PATH =", os.environ.get("MEMGPT_CONFIG_PATH"))
 
 
 # TODO: update personas
@@ -134,14 +136,22 @@ def run_nested_kv_task(config: MemGPTConfig, memgpt_client: MemGPT, kv_dict, use
 
 def run_baseline(model_id, query_key, kv_dict):
     def create_prompt(query_key, kv_dict):
-        prompt = " ".join(
-            [
-                "Below is a JSON object containing key-value pairings, all keys and values are 128-bit UUIDs, and your task is to return the value associated with the specified key.",
-                "If a value itself is also a key, return the value of that key (do a nested lookup).",
-                "For example, if the value of 'x' is 'y', but 'y' is also a key, return the value of key 'y'.",
-            ]
-        )
-
+        #prompt = " ".join(
+        #    [
+        #        "Below is a JSON object containing key-value pairings, all keys and values are 128-bit UUIDs, and your task is to return the value associated with the specified key.",
+        #        "If a value itself is also a key, return the value of that key (do a nested lookup).",
+        #        "For example, if the value of 'x' is 'y', but 'y' is also a key, return the value of key 'y'.",
+        #    ]
+        #)
+        prompt = " ".join([
+            "You are performing a key-value lookup task. Below is a JSON object containing key-value pairs.",
+            "All keys and values are 128-bit UUIDs (Universally Unique Identifiers).",
+            "UUIDs have the format: xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx (8-4-4-4-12 hexadecimal characters).",
+            "Your task is to find the value associated with the specified key.",
+            "CRITICAL: You MUST return the COMPLETE 36-character UUID value, including all hyphens.",
+            "Do NOT return partial UUIDs or truncated values.",
+            "Do NOT add any explanations or additional text - just the UUID value.",
+        ])
         data_string = ",\n".join(f'"{k}": "{v}"' for k, v in kv_dict.items())
         prompt += f"\n\nJSON data: {{\n{data_string}\n}}"
 
@@ -158,22 +168,58 @@ def run_baseline(model_id, query_key, kv_dict):
         "gpt-4": "gpt-4",
         "gpt-4-1106-preview": "gpt-4-1106-preview",
         "gpt-4-0613": "gpt-4-0613",
+        "llama3.2:1b": "llama3.2:1b",  # 添加你的本地模型
+        "llama3.1:8b": "llama3.1:8b",  # 添加你的本地模型   
     }
     model = model_dict[model_id] if model_id in model_dict else model_id
 
     if model_id == "ehartford/dolphin-2.5-mixtral-8x7b":
         # openai.base_url = "https://api.openai.com/v1/"
         openai.base_url = "https://api.memgpt.ai/v1/"
+    
+    if "llama" in model_id.lower():
+        # 设置你的本地模型API端点
+        openai.base_url = "http://localhost:11434/v1/"  # 假设使用Ollama
+        # 或者如果你使用其他本地部署方式，设置相应的端点
+        # openai.base_url = "http://你的本地API地址/v1/"
+        
+        # 可能需要设置API密钥（即使本地模型不需要认证）
+        openai.api_key = "fake-key"  # 对于本地部署，通常可以用假密钥
 
     print("base url", openai.base_url)
-    # client = OpenAI()
-    response = openai.chat.completions.create(
-        model=model,
-        messages=[
-            # {"role": "system", "content": SYSTEM_PROMPT},
-            {"role": "user", "content": user_message},
-        ],
+
+    # 创建客户端
+    client = OpenAI(
+        base_url=openai.base_url,
+        api_key=openai.api_key if hasattr(openai, 'api_key') else "fake-key"
     )
+    
+    try:
+        response = client.chat.completions.create(
+            model=model,
+            messages=[
+                {"role": "user", "content": user_message},
+            ],
+            temperature=0.1,  # 对于实验，建议使用较低的温度
+            #max_tokens=500,  # 添加token限制
+        )
+        
+        content = response.choices[0].message.content
+        print(content)
+        return content
+        
+    except Exception as e:
+        print(f"Error calling local model: {e}")
+        return f"Error: {e}"
+
+    # client = OpenAI()
+    #response = openai.chat.completions.create(原始版本
+    #    model=model,
+    #    messages=[
+    #        # {"role": "system", "content": SYSTEM_PROMPT},
+    #        {"role": "user", "content": user_message},
+    #    ],
+    #)
 
     # response = openai.ChatCompletion.create(
     #    model=model_dict[model_id],
@@ -182,10 +228,12 @@ def run_baseline(model_id, query_key, kv_dict):
     #    ]
     # )
     # print(response)
-    print(response)
-    content = response.choices[0].message.content
-    print(content)
-    return content
+
+    #print(response)原始版本
+    #content = response.choices[0].message.content
+    #print(content)
+    #return content
+
     # value_response = response['choices'][0]['message']['content']
     # return value_response
 
@@ -207,7 +255,7 @@ if __name__ == "__main__":
         assert args.baseline == args.model, "Baseline should be the same as the model name"
 
     # get provider
-    if args.model == "ehartford/dolphin-2.5-mixtral-8x7b":
+    if args.model == "ehartford/dolphin-2.5-mixtral-8x7b" or "llama" in args.model.lower():
         provider = "local"
     else:
         provider = "openai"
