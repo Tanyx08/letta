@@ -70,7 +70,10 @@ class LLMConfigColumn(TypeDecorator):
     def process_result_value(self, value, dialect):
         # print("GET VALUE", value)
         if value:
-            return LLMConfig(**value)
+            # Filter out unsupported parameters (e.g., max_tokens)
+            valid_params = ['model', 'model_endpoint_type', 'model_endpoint', 'model_wrapper', 'context_window']
+            filtered_value = {k: v for k, v in value.items() if k in valid_params}
+            return LLMConfig(**filtered_value)
         return value
 
 

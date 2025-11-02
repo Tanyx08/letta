@@ -36,6 +36,22 @@ def get_experiment_config(postgres_uri, endpoint_type="openai", model="gpt-4"):
             embedding_model="text-embedding-ada-002",
             embedding_chunk_size=300,  # TODO: fix this
         )
+    elif endpoint_type == "custom":
+        # Support for custom OpenAI-compatible endpoints (e.g., Ollama)
+        assert model == "qwen3:32b", "Only model supported for custom endpoint is qwen3:32b"
+        llm_config = LLMConfig(
+            model="qwen3:32b",
+            model_endpoint_type="openai",
+            model_endpoint="http://10.17.22.141:11434/v1",
+            context_window=32768,  # Set a reasonable context window
+        )
+        embedding_config = EmbeddingConfig(
+            embedding_endpoint_type="openai",
+            embedding_endpoint="http://10.17.22.141:11434/v1",
+            embedding_dim=1536,
+            embedding_model="text-embedding-ada-002",
+            embedding_chunk_size=300,
+        )
     else:
         assert model == "ehartford/dolphin-2.5-mixtral-8x7b", "Only model supported is ehartford/dolphin-2.5-mixtral-8x7b"
         llm_config = LLMConfig(

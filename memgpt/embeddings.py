@@ -158,13 +158,17 @@ def embedding_model(config: EmbeddingConfig, user_id: Optional[uuid.UUID] = None
     credentials = MemGPTCredentials.load()
 
     if endpoint_type == "openai":
-        assert credentials.openai_key is not None
+        # For custom endpoints (e.g., Ollama), allow dummy key or get from env var
+        api_key = credentials.openai_key
+        if api_key is None:
+            api_key = os.getenv("OPENAI_API_KEY", "dummy")
+        
         from llama_index.embeddings.openai import OpenAIEmbedding
 
         additional_kwargs = {"user_id": user_id} if user_id else {}
         model = OpenAIEmbedding(
             api_base=config.embedding_endpoint,
-            api_key=credentials.openai_key,
+            api_key=api_key,
             additional_kwargs=additional_kwargs,
         )
         return model

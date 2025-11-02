@@ -725,8 +725,10 @@ class SyncServer(LockingServer):
             # self.ms.update_agent(agent.agent_state)
         except Exception as e:
             logger.exception(e)
+            # Only try to delete agent if it was successfully created
             try:
-                self.ms.delete_agent(agent_id=agent.agent_state.id)
+                if 'agent' in locals() and agent is not None and hasattr(agent, 'agent_state'):
+                    self.ms.delete_agent(agent_id=agent.agent_state.id)
             except Exception as delete_e:
                 logger.exception(f"Failed to delete_agent:\n{delete_e}")
             raise e

@@ -30,7 +30,7 @@ from openai import OpenAI
 import openai
 from memgpt import MemGPT
 from memgpt.data_types import Message, AgentState, Passage
-from memgpt.cli.cli import attach
+#from memgpt.cli.cli import attach
 from memgpt.agent_store.storage import StorageConnector, TableType
 from memgpt.config import MemGPTConfig
 from memgpt.metadata import MetadataStore
@@ -161,13 +161,20 @@ def run_baseline(model_id, query_key, kv_dict):
     }
     model = model_dict[model_id] if model_id in model_dict else model_id
 
+    # Create OpenAI client with appropriate base_url and api_key
     if model_id == "ehartford/dolphin-2.5-mixtral-8x7b":
-        # openai.base_url = "https://api.openai.com/v1/"
-        openai.base_url = "https://api.memgpt.ai/v1/"
+        base_url = "https://api.memgpt.ai/v1/"
+        api_key = os.environ.get("OPENAI_API_KEY", "dummy")
+    elif model_id == "qwen3:32b":
+        base_url = "http://10.17.22.141:11434/v1/"
+        api_key = os.environ.get("OPENAI_API_KEY", "dummy")  # Ollama typically doesn't require a real key
+    else:
+        base_url = "https://api.openai.com/v1/"
+        api_key = os.environ.get("OPENAI_API_KEY", None)
 
-    print("base url", openai.base_url)
-    # client = OpenAI()
-    response = openai.chat.completions.create(
+    print("base url", base_url)
+    client = OpenAI(base_url=base_url, api_key=api_key)
+    response = client.chat.completions.create(
         model=model,
         messages=[
             # {"role": "system", "content": SYSTEM_PROMPT},
@@ -209,6 +216,8 @@ if __name__ == "__main__":
     # get provider
     if args.model == "ehartford/dolphin-2.5-mixtral-8x7b":
         provider = "local"
+    elif args.model == "qwen3:32b":
+        provider = "custom"
     else:
         provider = "openai"
 
